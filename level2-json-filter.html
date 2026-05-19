@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Рівень 2 · Фільтр JSON</title>
+    <style>
+      :root {
+        --bg: #f7f2e8;
+        --panel: #fffdf8;
+        --text: #18230f;
+        --accent: #255f38;
+        --accent-soft: #dcefdc;
+        --border: #d8ccb7;
+        --result-bg: #22351f;
+        --result-text: #f6f3ea;
+        --muted: #5e6c57;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Georgia, "Times New Roman", serif;
+        background:
+          radial-gradient(circle at top right, rgba(37, 95, 56, 0.18), transparent 32%),
+          linear-gradient(180deg, #f6eddc 0%, var(--bg) 100%);
+        color: var(--text);
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 48px 20px 64px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(2rem, 4vw, 3.4rem);
+      }
+
+      p {
+        line-height: 1.6;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 24px;
+        box-shadow: 0 16px 40px rgba(24, 35, 15, 0.08);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 20px;
+      }
+
+      .controls {
+        display: grid;
+        gap: 14px;
+      }
+
+      label {
+        display: grid;
+        gap: 8px;
+        font-weight: 700;
+      }
+
+      input,
+      select,
+      button,
+      textarea {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        font: inherit;
+        background: #fffcf6;
+        color: inherit;
+      }
+
+      input:focus-visible,
+      select:focus-visible,
+      button:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid rgba(37, 95, 56, 0.18);
+        outline-offset: 2px;
+        border-color: var(--accent);
+      }
+
+      button {
+        border: none;
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 10px 24px rgba(37, 95, 56, 0.18);
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease,
+          opacity 160ms ease;
+      }
+
+      button:hover,
+      button:focus-visible {
+        opacity: 0.96;
+        transform: translateY(-1px);
+        box-shadow: 0 14px 28px rgba(37, 95, 56, 0.24);
+      }
+
+      pre {
+        margin: 0;
+        min-height: 360px;
+        padding: 16px;
+        overflow: auto;
+        border-radius: 16px;
+        background: var(--result-bg);
+        color: var(--result-text);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+
+      .helper {
+        margin-top: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="panel">
+        <h1>Фільтр JSON</h1>
+
+        <div class="layout">
+          <section class="controls">
+            <button id="loadSampleButton" type="button">Завантажити приклад JSON</button>
+
+            <label>
+              JSON-файл
+              <input id="fileInput" type="file" accept=".json,application/json" />
+            </label>
+
+            <label>
+              Поле для фільтрації
+              <input id="fieldInput" type="text" placeholder="Наприклад: category" />
+            </label>
+
+            <label>
+              Значення фільтра
+              <input id="valueInput" type="text" placeholder="Наприклад: Техніка" />
+            </label>
+
+            <label>
+              Тип порівняння
+              <select id="modeSelect">
+                <option value="equals">Точний збіг</option>
+                <option value="includes">Частковий збіг</option>
+              </select>
+            </label>
+
+            <button id="filterButton" type="button">Відфільтрувати JSON</button>
+            <p class="helper" id="status"></p>
+          </section>
+
+          <section>
+            <pre id="result">Тут зʼявиться результат фільтрації.</pre>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const fileInput = document.getElementById("fileInput");
+      const fieldInput = document.getElementById("fieldInput");
+      const valueInput = document.getElementById("valueInput");
+      const modeSelect = document.getElementById("modeSelect");
+      const filterButton = document.getElementById("filterButton");
+      const loadSampleButton = document.getElementById("loadSampleButton");
+      const result = document.getElementById("result");
+      const status = document.getElementById("status");
+
+      let currentData = [];
+
+      function renderJson(data) {
+        result.textContent = JSON.stringify(data, null, 2);
+      }
+
+      function normalizeValue(value) {
+        return String(value).trim().toLowerCase();
+      }
+
+      function filterJson(data, field, filterValue, mode) {
+        return data.filter((item) => {
+          if (item === null || Array.isArray(item) || typeof item !== "object") {
+            return false;
+          }
+
+          const candidate = item[field];
+          if (candidate === undefined || candidate === null) {
+            return false;
+          }
+
+          const preparedCandidate = normalizeValue(candidate);
+          const preparedFilter = normalizeValue(filterValue);
+
+          if (mode === "includes") {
+            return preparedCandidate.includes(preparedFilter);
+          }
+
+          return preparedCandidate === preparedFilter;
+        });
+      }
+
+      function parseJsonText(jsonText) {
+        const parsed = JSON.parse(jsonText);
+
+        if (!Array.isArray(parsed)) {
+          throw new Error("JSON повинен містити масив обʼєктів.");
+        }
+
+        return parsed;
+      }
+
+      loadSampleButton.addEventListener("click", () => {
+        fetch("./data/sample-items.json")
+          .then((response) => {
+            if (!response.ok) {
+              throw new Error("Не вдалося завантажити приклад JSON.");
+            }
+            return response.text();
+          })
+          .then((jsonText) => {
+            currentData = parseJsonText(jsonText);
+            renderJson(currentData);
+            status.textContent = "Приклад JSON завантажено.";
+          })
+          .catch((error) => {
+            status.textContent = error.message;
+          });
+      });
+
+      fileInput.addEventListener("change", async (event) => {
+        const file = event.target.files[0];
+        if (!file) {
+          return;
+        }
+
+        try {
+          const jsonText = await file.text();
+          currentData = parseJsonText(jsonText);
+          renderJson(currentData);
+          status.textContent = `Файл "${file.name}" завантажено.`;
+        } catch (error) {
+          status.textContent = `Помилка: ${error.message}`;
+        }
+      });
+
+      filterButton.addEventListener("click", () => {
+        if (!currentData.length) {
+          status.textContent = "Спочатку завантажте JSON-файл або приклад.";
+          return;
+        }
+
+        const field = fieldInput.value.trim();
+        const filterValue = valueInput.value.trim();
+        const mode = modeSelect.value;
+
+        if (!field || !filterValue) {
+          status.textContent = "Заповніть поле та значення фільтра.";
+          return;
+        }
+
+        const filteredData = filterJson(currentData, field, filterValue, mode);
+        renderJson(filteredData);
+        status.textContent = `Знайдено елементів: ${filteredData.length}.`;
+      });
+    </script>
+  </body>
+</html>

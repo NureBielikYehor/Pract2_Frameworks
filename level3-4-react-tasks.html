@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Рівні 3-4 · Завдання на React</title>
+    <style>
+      :root {
+        --bg: #f0f4ef;
+        --surface: rgba(255, 255, 255, 0.84);
+        --surface-strong: #ffffff;
+        --text: #16302b;
+        --muted: #58706a;
+        --accent: #bd5d38;
+        --accent-dark: #8e3f20;
+        --border: rgba(22, 48, 43, 0.12);
+        --done: #2d6a4f;
+        --todo: #c44536;
+        --low: #4d7c8a;
+        --medium: #c0841a;
+        --high: #9b2226;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(189, 93, 56, 0.18), transparent 26%),
+          radial-gradient(circle at right center, rgba(45, 106, 79, 0.14), transparent 24%),
+          linear-gradient(180deg, #eef6ea 0%, var(--bg) 100%);
+      }
+
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 36px 20px 56px;
+      }
+
+      .hero {
+        margin-bottom: 24px;
+      }
+
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: clamp(2rem, 4vw, 3.7rem);
+      }
+
+      .hero p {
+        max-width: 760px;
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .toolbar,
+      .summary,
+      .task-card {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        backdrop-filter: blur(8px);
+        box-shadow: 0 20px 40px rgba(22, 48, 43, 0.08);
+      }
+
+      .toolbar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+        padding: 18px;
+        border-radius: 24px;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 14px;
+        margin-bottom: 24px;
+        padding: 18px;
+        border-radius: 24px;
+      }
+
+      .summary-item {
+        padding: 14px;
+        border-radius: 18px;
+        background: var(--surface-strong);
+      }
+
+      .summary-item strong {
+        display: block;
+        font-size: 1.8rem;
+      }
+
+      label {
+        display: grid;
+        gap: 8px;
+        font-size: 0.95rem;
+        font-weight: 600;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        font: inherit;
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.95);
+      }
+
+      .tasks-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 18px;
+      }
+
+      .task-card {
+        padding: 20px;
+        border-radius: 24px;
+      }
+
+      .task-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+
+      .badge.status-done {
+        background: rgba(45, 106, 79, 0.12);
+        color: var(--done);
+      }
+
+      .badge.status-open {
+        background: rgba(196, 69, 54, 0.12);
+        color: var(--todo);
+      }
+
+      .badge.priority-low {
+        background: rgba(77, 124, 138, 0.14);
+        color: var(--low);
+      }
+
+      .badge.priority-medium {
+        background: rgba(192, 132, 26, 0.14);
+        color: var(--medium);
+      }
+
+      .badge.priority-high {
+        background: rgba(155, 34, 38, 0.14);
+        color: var(--high);
+      }
+
+      .task-card h2 {
+        margin: 0 0 10px;
+        font-size: 1.25rem;
+      }
+
+      .task-card p {
+        margin: 0 0 14px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      .deadline {
+        font-weight: 700;
+      }
+
+      .empty {
+        padding: 26px;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.82);
+        border: 1px dashed var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+      const { useEffect, useState } = React;
+
+      const statusLabels = {
+        all: "Усі",
+        completed: "Завершені",
+        active: "Незавершені",
+      };
+
+      const priorityLabels = {
+        all: "Усі пріоритети",
+        high: "Високий",
+        medium: "Середній",
+        low: "Низький",
+      };
+
+      function sortTasks(tasks, sortBy) {
+        const sorted = [...tasks];
+
+        switch (sortBy) {
+          case "deadline-asc":
+            sorted.sort((a, b) => a.deadline.localeCompare(b.deadline));
+            break;
+          case "deadline-desc":
+            sorted.sort((a, b) => b.deadline.localeCompare(a.deadline));
+            break;
+          case "title-asc":
+            sorted.sort((a, b) => a.title.localeCompare(b.title, "uk"));
+            break;
+          case "title-desc":
+            sorted.sort((a, b) => b.title.localeCompare(a.title, "uk"));
+            break;
+          case "status":
+            sorted.sort((a, b) => Number(a.completed) - Number(b.completed));
+            break;
+          default:
+            break;
+        }
+
+        return sorted;
+      }
+
+      function App() {
+        const [tasks, setTasks] = useState([]);
+        const [statusFilter, setStatusFilter] = useState("all");
+        const [priorityFilter, setPriorityFilter] = useState("all");
+        const [searchQuery, setSearchQuery] = useState("");
+        const [sortBy, setSortBy] = useState("deadline-asc");
+        const [loading, setLoading] = useState(true);
+        const [error, setError] = useState("");
+
+        useEffect(() => {
+          fetch("./data/tasks.json")
+            .then((response) => {
+              if (!response.ok) {
+                throw new Error("Не вдалося завантажити список завдань.");
+              }
+              return response.json();
+            })
+            .then((data) => {
+              setTasks(data);
+              setError("");
+            })
+            .catch((fetchError) => {
+              setError(fetchError.message);
+            })
+            .finally(() => {
+              setLoading(false);
+            });
+        }, []);
+
+        const normalizedSearch = searchQuery.trim().toLowerCase();
+        const visibleTasks = sortTasks(
+          tasks.filter((task) => {
+            const matchesStatus =
+              statusFilter === "all" ||
+              (statusFilter === "completed" && task.completed) ||
+              (statusFilter === "active" && !task.completed);
+
+            const matchesPriority =
+              priorityFilter === "all" || task.priority === priorityFilter;
+
+            const matchesSearch =
+              normalizedSearch.length === 0 ||
+              task.title.toLowerCase().includes(normalizedSearch) ||
+              task.description.toLowerCase().includes(normalizedSearch);
+
+            return matchesStatus && matchesPriority && matchesSearch;
+          }),
+          sortBy
+        );
+
+        const completedCount = tasks.filter((task) => task.completed).length;
+        const activeCount = tasks.length - completedCount;
+
+        return (
+          <main className="page">
+            <section className="hero">
+              <h1>Менеджер завдань</h1>
+              <p>
+                Базова вимога рівня 3: фільтрація списку завдань за статусом
+                виконання. Розширення рівня 4: додано пошук, сортування та
+                додатковий фільтр за пріоритетом.
+              </p>
+            </section>
+
+            <section className="summary" aria-label="Підсумок по завданнях">
+              <div className="summary-item">
+                <span>Усього завдань</span>
+                <strong>{tasks.length}</strong>
+              </div>
+              <div className="summary-item">
+                <span>Завершені</span>
+                <strong>{completedCount}</strong>
+              </div>
+              <div className="summary-item">
+                <span>Незавершені</span>
+                <strong>{activeCount}</strong>
+              </div>
+              <div className="summary-item">
+                <span>Після фільтрації</span>
+                <strong>{visibleTasks.length}</strong>
+              </div>
+            </section>
+
+            <section className="toolbar" aria-label="Панель фільтрації">
+              <label>
+                Пошук
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Пошук за назвою або описом"
+                />
+              </label>
+
+              <label>
+                Статус
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                >
+                  {Object.entries(statusLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Пріоритет
+                <select
+                  value={priorityFilter}
+                  onChange={(event) => setPriorityFilter(event.target.value)}
+                >
+                  {Object.entries(priorityLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Сортування
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value)}
+                >
+                  <option value="deadline-asc">Термін: спочатку ближчі</option>
+                  <option value="deadline-desc">Термін: спочатку пізніші</option>
+                  <option value="title-asc">Назва: А-Я</option>
+                  <option value="title-desc">Назва: Я-А</option>
+                  <option value="status">Статус</option>
+                </select>
+              </label>
+            </section>
+
+            {loading ? <p>Завантаження завдань...</p> : null}
+            {error ? <p>{error}</p> : null}
+
+            {!loading && !error && visibleTasks.length === 0 ? (
+              <div className="empty">
+                Немає завдань, які відповідають поточним умовам фільтрації.
+              </div>
+            ) : null}
+
+            <section className="tasks-grid" aria-label="Список завдань">
+              {visibleTasks.map((task) => (
+                <article className="task-card" key={task.id}>
+                  <div className="task-meta">
+                    <span
+                      className={`badge ${task.completed ? "status-done" : "status-open"}`}
+                    >
+                      {task.completed ? "Завершено" : "Незавершено"}
+                    </span>
+                    <span className={`badge priority-${task.priority}`}>
+                      {task.priority === "high"
+                        ? "Високий пріоритет"
+                        : task.priority === "medium"
+                          ? "Середній пріоритет"
+                          : "Низький пріоритет"}
+                    </span>
+                  </div>
+                  <h2>{task.title}</h2>
+                  <p>{task.description}</p>
+                  <div className="deadline">Термін: {task.deadline}</div>
+                </article>
+              ))}
+            </section>
+          </main>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>

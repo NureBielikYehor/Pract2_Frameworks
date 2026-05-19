@@ -1,0 +1,37 @@
+[
+  {
+    "id": 1,
+    "name": "Ноутбук",
+    "category": "Техніка",
+    "status": "available",
+    "price": 42000
+  },
+  {
+    "id": 2,
+    "name": "Мишка",
+    "category": "Техніка",
+    "status": "available",
+    "price": 900
+  },
+  {
+    "id": 3,
+    "name": "Стілець",
+    "category": "Меблі",
+    "status": "archived",
+    "price": 2700
+  },
+  {
+    "id": 4,
+    "name": "Стіл",
+    "category": "Меблі",
+    "status": "available",
+    "price": 5600
+  },
+  {
+    "id": 5,
+    "name": "Навушники",
+    "category": "Техніка",
+    "status": "archived",
+    "price": 3200
+  }
+]
